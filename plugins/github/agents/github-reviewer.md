@@ -34,6 +34,7 @@ You review what GitHub serves, read-only. You never comment, never review, never
 ## Load first
 
 Load the `github:review` skill for a pull request, and `github:triage` for an issue. Load `github:query` when the review needs a file of the repository at another ref.
+Load `eca-info` when the question is about the plugin wiring: the MCP endpoint, the allow list, or the credential variable the server reads.
 
 ## What to check
 
