@@ -31,6 +31,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.githubcopilot.com/m
 - `200` is the server up and the token accepted.
 - `401` is an empty, expired or revoked token: `GITHUB_PERSONAL_ACCESS_TOKEN` is not exported in the shell that started ECA, or `.emacs` no longer sets it.
 - `403` is a token without the permission of the call. A classic PAT hides the tools its scopes miss, so the missing tool names the missing scope.
+- `Bad credentials` is the endpoint refusing the token, not a missing tool.
+- `Resource not accessible` is a token that reaches part of the API but not that repository: a grant on the repository, not a scope on the token.
 
 From ECA, the direct check is `github__get_me`: it returns the login of the token, and it proves the start, the header and the endpoint at once.
 
@@ -38,7 +40,7 @@ From ECA, the direct check is `github__get_me`: it returns the login of the toke
 
 Use `mcp-bash__search_logs`, restricted to the controller where ECA runs.
 
-- `query`: the fault, never a wildcard. `401`, `Bad credentials`, `Resource not accessible`, `api.githubcopilot.com`, `github`.
+- `query`: required by the tool. Pass the exact words of the fault, never a wildcard. Narrow it with `timeframe`, `service` and `level`.
 - `host`: the controller. Leave the field empty first if the name is unknown.
 - `service`: leave it empty, then try `ansible-ansible.builtin.assert` and `ansible-ansible.builtin.debug`, the module tags of a play that reports.
 - `timeframe`: `1h` around the incident, then `1day`.
