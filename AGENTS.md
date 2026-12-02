@@ -24,6 +24,7 @@ Recorded so a later edit does not silently undo them.
 | A classic PAT, not a fine-grained one | The server hides the tools whose scopes a classic token lacks, so an unusable tool never appears and never fails mid-task. A fine-grained token hides nothing and answers the failure at call time |
 | Read tools pre-approved, every write leaving the prompt | `/root/git/agents/readfirst/archi.md` fixes the rule for every plugin. A comment, a review, a merge or a push is public on the repository and cannot be undone quietly |
 | The `verify` block reads the disk and never the network | The token lives in `.emacs`, so the shell that runs the gate does not carry it. A live probe in the play would fail for a reason that is not the manifest's, and `--tags verify` would stop being runnable anywhere |
+| The play registers the plugin in the ECA configuration, seeded from the emacs repository | a manifest the play verifies is invisible to a session that never resolved the plugin: registration is the step that makes ECA read `.eca-plugin/marketplace.json` of this repository. `conf/90-ai.el` of the emacs repository passes that repository's copy of `eca/config.json` only while `<XDG_CONFIG_HOME\|~/.config>/eca/config.json` is absent, so the play resolves the global path the same way it does, seeds it from that copy, and writes it: absent means copied, present means written and never reseeded. The source is `github-local` and `install` is appended, never `union`ed — that filter is a set operation and reordered the list on alternate runs, which rewrote the file and broke `changed=0` |
 | The live check is `/github:troubleshoot` | It runs the same `--tags verify`, then the endpoint probe from a shell that carries the token. The install and the diagnosis cannot drift apart |
 | The play asserts the absence of `command` and of `args` | A leftover stdio entry under the same key starts a second server with the same name, and ECA silently loses the hosted one |
 | The play asserts the write tools are absent from the allow list | A rule would have to match a file, and no file of the fleet is in scope of this plugin. The play already runs in the gate, so the invariant costs no new file |
@@ -51,7 +52,7 @@ Recorded so a later edit does not silently undo them.
 - **Valid JSON everywhere**: `jq empty` passes on every `.json` of the repository. A broken manifest resolves the whole plugin source to nothing.
 - **The playbook lint passes**: `ansible-lint .` exits `0` under the `safety` profile of `.ansible-lint`, and `yamllint -c .yamllint .` prints nothing. 
 - **`--syntax-check` passes**: `ansible-playbook --syntax-check install/github_mcp.yaml` and `--syntax-check install/github_dashboards.yaml` before every run.
-- **`--tags verify` passes and changes nothing**: every task of that block reads, and no task of the play writes.
+- **`--tags verify` passes and changes nothing**: every task of that block reads. The play outside it writes one file, `<XDG_CONFIG_HOME|~/.config>/eca/config.json`, seeding it from `~/git/emacs/conf/eca/config.json` when it is absent and adding `plugins.github-local.source` and `github` to `plugins.install`; a second run and a `--check` run write nothing.
 - **The library gate passes**: `/root/git/shell/my_warp.sh --lib github -s` prints nothing, and its suite runs through `-b '<filter>'`, never a raw binary.
 - **The dashboard stays valid**: `jq empty install/dashboards/github.json` passes, every panel id is non-zero and unique, and no panel overlaps another on the 24-column grid.
 - **The manifest declares the hosted server alone**: `mcpServers.github` carries the url, the two headers and no `command` and no `args`.
@@ -80,7 +81,7 @@ See README.md
 |-----------|---------|---------|
 | the `github` MCP server | `api.githubcopilot.com` | HTTPS, with the token of `GITHUB_PERSONAL_ACCESS_TOKEN` as a bearer |
 | the hosted server | `api.github.com`, on the owner's behalf | the token the bearer carries |
-| `install/github_mcp.yaml` | nothing | no network: the verify block reads the disk |
+| `install/github_mcp.yaml` | nothing | no network: the verify block reads the disk, and the play writes `<XDG_CONFIG_HOME\|~/.config>/eca/config.json`, seeded from `~/git/emacs/conf/eca/config.json` when absent |
 | `install/github_dashboards.yaml` | the `grafana_server` guest | SSH, `ansible.builtin.copy` |
 | `code/lib_github.sh` | the remote of each managed project, `api.github.com`, the OTLP receiver of the fleet | `git fetch` with `AI_GITHUB_TOKEN`, `_curl`, `_send_otel_notification` |
 | `github__get_job_logs` | the logs of a workflow job, which is the largest body this plugin downloads | the hosted server, with `tail_lines` to bound it |

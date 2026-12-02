@@ -46,22 +46,17 @@ Two limits of that token, stated once:
    ```shell
    export GITHUB_PERSONAL_ACCESS_TOKEN='<token>'
    ```
-2. Declare the plugin source in `~/.config/eca/config.json`, then restart ECA, which reads `plugins` at startup:
-   ```json
-   {
-     "plugins": {
-       "github-local": { "source": "/root/git/github" },
-       "install": ["github"]
-     }
-   }
+2. Run the play. It registers the plugin: it seeds `~/.config/eca/config.json` from `~/git/emacs/conf/eca/config.json` when that file is absent, then adds `github-local` with the absolute path of this checkout and `github` to `plugins.install`. A file that already exists is written, never reseeded, and its other keys stay as they are:
+   ```shell
+   ansible-playbook install/github_mcp.yaml
    ```
-3. Check that ECA loaded it: `/plugins` shows `github`, and `/github:` lists its 5 skills.
-4. Verify the manifest. The play reads the disk, so it needs no token and no network:
+3. Restart ECA, from a shell that exports the token: a session loads plugins when its server starts, not when a chat opens. Then `/plugins` shows `github`, and `/github:` lists its 5 skills.
+4. Verify the manifest and the registration. The play reads the disk, so it needs no token and no network:
    ```shell
    ansible-playbook install/github_mcp.yaml --tags verify
    ```
 
-Expected result: step 4 reports the manifest present and parseable, its url, its two headers, and an allow list that matches `github_mcp_read_tools` name for name.
+Expected result: step 4 reports the manifest present and parseable, its url, its two headers, an allow list that matches `github_mcp_read_tools` name for name, and the ECA configuration that loads `github` from this checkout.
 
 ## Usage
 

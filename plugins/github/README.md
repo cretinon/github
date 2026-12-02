@@ -32,7 +32,7 @@ Personal ECA plugin for GitHub: the hosted GitHub MCP server, five skills and a 
 
 - `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment of the ECA process, read through `${env:GITHUB_PERSONAL_ACCESS_TOKEN}`. A classic PAT is expected: the server hides the tools whose scopes it lacks.
 - `api.githubcopilot.com` reachable over HTTPS.
-- Nothing to install: the server is hosted, so `install/github_mcp.yaml` verifies the manifest instead of installing a package.
+- Nothing to install: the server is hosted, so `install/github_mcp.yaml` registers the plugin in the ECA configuration and verifies the manifest instead of installing a package. Restart ECA after the play, or the session keeps its first plugin list.
 
 ## Egress
 
