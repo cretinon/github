@@ -95,7 +95,7 @@ ansible-playbook --syntax-check install/github_mcp.yaml
 ansible-playbook --syntax-check install/github_dashboards.yaml
 ansible-lint .
 yamllint -c .yamllint .
-jq empty .eca-plugin/marketplace.json plugins/github/eca.json plugins/github/.eca-plugin/plugin.json plugins/github/hooks/hooks.json install/dashboards/github.json
+jq empty .eca-plugin/marketplace.json plugins/github/eca.json plugins/github/.eca-plugin/plugin.json install/dashboards/github.json
 ansible-playbook install/github_mcp.yaml --tags verify
 /root/git/shell/my_warp.sh --lib github -s
 /root/git/shell/my_warp.sh --lib github -b '_github_commit_cell'
