@@ -210,7 +210,10 @@
         dest: "{{ github_mcp_eca_config }}"
         remote_src: true
         mode: "0600"
-      when: not github_mcp_eca_config_file.stat.exists | default(false)
+      # check mode creates no directory, and a `copy` to an absent directory fails
+      when:
+        - not github_mcp_eca_config_file.stat.exists | default(false)
+        - not ansible_check_mode
 
     - name: Read the configuration after the seed
       ansible.builtin.stat:
