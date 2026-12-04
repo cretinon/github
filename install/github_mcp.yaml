@@ -4,31 +4,20 @@
   connection: local
   gather_facts: false
   vars:
-    # the hosted server of GitHub: it installs nothing, so this play checks the two
-    # files the plugin starts instead. The live check is the troubleshoot skill
     github_mcp_server_name: "github"
     github_mcp_server_url: "https://api.githubcopilot.com/mcp/"
     github_mcp_toolsets: "all"
     github_mcp_token_variable: "GITHUB_PERSONAL_ACCESS_TOKEN"
     github_mcp_manifest: "{{ playbook_dir }}/../plugins/github/eca.json"
-    # the configuration ECA reads, and the copy this play seeds it from: the emacs
-    # repository keeps that copy, `conf/90-ai.el` of that repository passes it to ECA only
-    # while the global file is absent, and it honours XDG_CONFIG_HOME as this play does
     github_mcp_home: "{{ lookup('ansible.builtin.env', 'HOME') }}"
     github_mcp_account: "{{ lookup('ansible.builtin.env', 'USER') }}"
     github_mcp_repository_root: "{{ (playbook_dir ~ '/..') | realpath }}"
     github_mcp_eca_config_dir: "{{ (lookup('ansible.builtin.env', 'XDG_CONFIG_HOME') or (github_mcp_home ~ '/.config')) }}/eca"
     github_mcp_eca_config: "{{ github_mcp_eca_config_dir }}/config.json"
     github_mcp_eca_seed_config: "{{ github_mcp_home }}/git/emacs/conf/eca/config.json"
-    # the source name and the plugin registered under it, and the placeholder a source may
-    # be written with: ECA interpolates `${env:...}` in every string value it loads
     github_mcp_eca_source_name: github-local
     github_mcp_eca_plugin: github
     github_mcp_env_home: "${env:HOME}"
-    # the mutating tools the server publishes: none of them is pre-approved, so a
-    # write always asks the owner first. The aliases upstream keeps for backward
-    # compatibility and the remote-only Copilot tools are listed too: a guard that
-    # only knows the current names passes the ones a release renames
     github_mcp_write_tools:
       - add_automation_to_group
       - add_comment_to_pending_review
@@ -83,11 +72,6 @@
       - update_issue_comment
       - update_pull_request
       - update_pull_request_branch
-    # the read tools the manifest pre-approves, by name and once each. The live
-    # `tools/list` of the hosted server is what fills this list, so it is the one place a
-    # rename shows: a name left here that no longer answers proves nothing, and a read
-    # tool the server adds stays un-pre-approved until it is named here. Snapshot: the
-    # `tools/list` of 18 November 2026, 113 tools
     github_mcp_read_tools:
       - actions_get
       - actions_list
@@ -148,10 +132,6 @@
       - search_repositories
       - search_users
       - ui_get
-    # the reads the server answers through a model of GitHub: the Copilot spaces, the
-    # Copilot tasks, the automations they run and the semantic search. Pre-approving one
-    # of them would send the question out with no human decision, so each is listed in
-    # `ask` and named here
     github_mcp_third_party_read_tools:
       - get_automation
       - get_automation_group
@@ -180,9 +160,6 @@
       register: github_mcp_eca_seed_file
 
     - name: Require a configuration to wire the plugin into
-      # the global file is the only one `conf/90-ai.el` passes once it exists, and a host
-      # that has neither file has nothing to seed from: the message names both, so the fix
-      # is an override of `github_mcp_eca_seed_config` and not a search
       ansible.builtin.assert:
         that:
           - github_mcp_eca_config_file.stat.exists | default(false)
@@ -202,15 +179,11 @@
       when: not github_mcp_eca_config_file.stat.exists | default(false)
 
     - name: Seed the configuration from the emacs repository
-      # a copy and never a merge: once this file exists it belongs to its owner, and a
-      # second run leaves it alone. A global file also makes `conf/90-ai.el` stop pointing
-      # ECA at the repository copy, which is why this play writes that path and not another
       ansible.builtin.copy:
         src: "{{ github_mcp_eca_seed_config }}"
         dest: "{{ github_mcp_eca_config }}"
         remote_src: true
         mode: "0600"
-      # check mode creates no directory, and a `copy` to an absent directory fails
       when:
         - not github_mcp_eca_config_file.stat.exists | default(false)
         - not ansible_check_mode
@@ -221,8 +194,6 @@
       register: github_mcp_eca_config_present
 
     - name: Read the configuration
-      # `failed_when: false` cannot turn a failure of the parse into a message, so the read
-      # runs in a block and a file that is unreadable or malformed stops here with its path
       when: github_mcp_eca_config_present.stat.exists | default(false)
       block:
         - name: Read the configuration
@@ -244,15 +215,11 @@
               {{ github_mcp_eca_seed_config }}.
 
     - name: Note the configuration as it is, absent
-      # a preview seeds nothing, and the write below then answers a change against an empty
-      # object instead of reading a file that is not there
       ansible.builtin.set_fact:
         github_mcp_eca_config_json: {}
       when: not github_mcp_eca_config_present.stat.exists | default(false)
 
     - name: Note the plugin sources the configuration declares
-      # a file that carries no `plugins`, or a `plugins` that is not a mapping, reads as an
-      # empty one: the assert below reports what such a file would drop
       ansible.builtin.set_fact:
         github_mcp_eca_plugins: >-
           {{ (github_mcp_eca_config_json.get('plugins') if github_mcp_eca_config_json is mapping else {}) | default({}, true) }}
@@ -280,8 +247,6 @@
              | replace(github_mcp_env_home, github_mcp_home) | regex_replace('/+$', '') }}
 
     - name: Require the source to point at this checkout
-      # a source of the same name that names another directory is a registration someone
-      # made: repointing it silently would load a marketplace they did not choose
       ansible.builtin.assert:
         that:
           - github_mcp_eca_source_declared is none
@@ -295,9 +260,6 @@
         quiet: true
 
     - name: Note the install list with the plugin
-      # appended, never `union`: that filter is a set operation and reorders the list, so the
-      # file was rewritten on alternate runs and `changed=0` failed. A plugin already listed
-      # keeps its place, which also makes the order of the two plays irrelevant
       ansible.builtin.set_fact:
         github_mcp_eca_install: >-
           {{ (github_mcp_eca_plugins.get('install') | default([], true))
@@ -305,7 +267,6 @@
              else ((github_mcp_eca_plugins.get('install') | default([], true)) + [github_mcp_eca_plugin]) }}
 
     - name: Note the configuration with the plugin
-      # one source and one entry of `install`: `combine` keeps every other key of the file
       ansible.builtin.set_fact:
         github_mcp_eca_config_plugin: >-
           {{ github_mcp_eca_config_json | combine({'plugins': github_mcp_eca_plugins | combine({
@@ -314,8 +275,6 @@
              }, recursive=True)}, recursive=True) }}
 
     - name: Register the plugin in the configuration of ECA
-      # key order and two-space indentation are the ones of the file, so a second run writes
-      # nothing, and the mode keeps a literal token of another host out of reach
       ansible.builtin.copy:
         dest: "{{ github_mcp_eca_config }}"
         mode: "0600"
@@ -332,8 +291,6 @@
           - "restart ECA for the plugin to load, from a shell that exports {{ github_mcp_token_variable }}"
       when: not ansible_check_mode
 
-    # Tagged so `--tags verify` runs these checks alone, and every one of them reads
-    # the disk: a gate shell carries no token, so nothing here needs the network.
     - name: Read the manifest of the plugin
       ansible.builtin.stat:
         path: "{{ github_mcp_manifest }}"
@@ -373,8 +330,6 @@
           tags: verify
 
     - name: Require the manifest to declare the hosted server
-      # a `command` would start a stdio server, and a header that is not the token
-      # variable of the fleet would make ECA report a 401 with no cause
       ansible.builtin.assert:
         that:
           - github_mcp_verify_server | default({}) is mapping
@@ -408,8 +363,6 @@
       tags: verify
 
     - name: Require the allow list to hold exactly the read tools this play names
-      # the manifest and the play carry the same names: a server release renames a tool and
-      # one of the two keeps the old spelling. This is the check that names the drift
       ansible.builtin.assert:
         that:
           - (github_mcp_verify_allow.keys() | map('regex_replace', '^.*__', '') | sort) == (github_mcp_read_tools | sort)
@@ -458,8 +411,6 @@
       tags: verify
 
     - name: Check the registration of the plugin in the configuration of ECA
-      # the registration is what makes ECA read the marketplace of this repository at all: a
-      # manifest this play verifies is invisible to a session that never resolves the plugin
       tags: verify
       block:
         - name: Read the configuration of ECA
@@ -487,8 +438,6 @@
               {{ (github_mcp_verify_eca_config.get('plugins') if github_mcp_verify_eca_config is mapping else {}) | default({}, true) }}
 
         - name: Note the registration the configuration carries
-          # every read is defensive: the assert below is the task that reports a file of
-          # another shape, and its message must render whatever the file holds
           ansible.builtin.set_fact:
             github_mcp_verify_eca_install: >-
               {{ (github_mcp_verify_eca_plugins.get('install') if github_mcp_verify_eca_plugins is mapping else []) | default([], true) }}
@@ -512,7 +461,6 @@
               - github_mcp_eca_plugin in github_mcp_verify_eca_install
               - (github_mcp_verify_eca_marketplace.get('plugins') | default([]) | selectattr('name', 'equalto', github_mcp_eca_plugin) | list | length) == 1
               - github_mcp_verify_eca_marketplace_manifest.get('mcpServers', {}).get(github_mcp_server_name, {}).get('url', '') == github_mcp_server_url
-            # a preview writes nothing, so the assert of the end state has no meaning there
             fail_msg: >-
               {{ github_mcp_eca_config }} does not load {{ github_mcp_eca_plugin }} from
               {{ github_mcp_repository_root }}: it declares plugins.{{ github_mcp_eca_source_name }}
