@@ -1,11 +1,13 @@
 # github (ECA plugin)
 
 Personal ECA plugin for GitHub: the hosted GitHub MCP server, five skills and a read-only review sub-agent.
+It is for anyone who reads and reviews GitHub issues and pull requests from inside ECA, with no local server to install.
 
 ## Components
 
 | Path | Role |
 |------|------|
+| `.eca-plugin/plugin.json` | the plugin name alone, `github`, which the loader prefixes every tool and every skill with |
 | `eca.json` | MCP server `github`, hosted at `https://api.githubcopilot.com/mcp/` with the token header and `X-MCP-Toolsets: all`, plus the allow list that pre-approves the read tools and the `ask` list of the reads a model answers |
 | `skills/query/` | search and read repositories, code, commits, files and releases |
 | `skills/triage/` | read, list and act on issues |
@@ -18,9 +20,9 @@ Personal ECA plugin for GitHub: the hosted GitHub MCP server, five skills and a 
 
 ## Usage
 
-- Skills are namespaced: `/github:query`, `/github:triage`, `/github:issue`, `/github:review`, `/github:troubleshoot`.
-- `/github:review <owner/name> <number>` reviews a pull request: diff, changed files, review threads, CI.
-- `/github:issue <owner/name> <number>` reads one issue: comments, labels, hierarchy, URL.
+- The five skills are reached under the plugin name, one per directory of `skills/`: `/github:query`, `/github:triage`, `/github:issue`, `/github:review`, `/github:troubleshoot`.
+- `/github:review github/github-mcp-server 12` reviews a pull request: diff, changed files, review threads, CI.
+- `/github:issue github/github-mcp-server 12` reads one issue: comments, labels, hierarchy, URL.
 - Sub-agent: `github-reviewer` in the agent picker.
 - Tools: one name per tool of the server, prefixed `github__`, e.g. `github__pull_request_read`, `github__issue_read`, `github__search_code`.
 - The read tools run without a prompt. Every write asks: a comment, a review, a merge, an issue write, a file push.
@@ -32,13 +34,28 @@ Personal ECA plugin for GitHub: the hosted GitHub MCP server, five skills and a 
 
 - `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment of the ECA process, read through `${env:GITHUB_PERSONAL_ACCESS_TOKEN}`. A classic PAT is expected: the server hides the tools whose scopes it lacks.
 - `api.githubcopilot.com` reachable over HTTPS.
-- Nothing to install: the server is hosted, so `install/github_mcp.yaml` registers the plugin in the ECA configuration and verifies the manifest instead of installing a package. Restart ECA after the play, or the session keeps its first plugin list.
+
+## Install
+
+- Run the play from the root of this repository. The server is hosted, so the play registers the plugin in the ECA configuration and verifies the manifest instead of installing a package.
+- Restart ECA after the play, or the session keeps its first plugin list.
+
+```shell
+ansible-playbook install/github_mcp.yaml
+```
+
+- Then check the result: `/plugins` lists `github`, and `/github:` offers its five skills.
 
 ## Egress
 
 Every call carries the token to `api.githubcopilot.com`, and the server calls `api.github.com` on your behalf. A read is a read; a write is public on the repository, which is why the allow list pre-approves none of them.
 
 - A Copilot read is not a read of the repository alone: the question leaves for a model of GitHub, which is why those tools ask although they change nothing.
+
+## Testing
+
+See [README.md](../../README.md#testing).
+That gate runs the syntax check of the two plays, `ansible-lint`, `yamllint`, the `my_warp.sh --lib github` shell check and `jq empty` on the dashboard.
 
 ## Sources
 

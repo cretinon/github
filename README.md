@@ -42,9 +42,9 @@ Two limits of that token, stated once:
 
 ## Install
 
-1. Export the token where ECA starts, so the manifest finds it:
+1. Export the token where ECA starts, so the manifest finds it. The classic PAT is already exported by `.emacs` in the account that runs ECA, so its value is never written here:
    ```shell
-   export GITHUB_PERSONAL_ACCESS_TOKEN='<token>'
+   export GITHUB_PERSONAL_ACCESS_TOKEN
    ```
 2. Run the play. It registers the plugin: it seeds `~/.config/eca/config.json` from `~/git/emacs/conf/eca/config.json` when that file is absent, then adds `github-local` with the absolute path of this checkout and `github` to `plugins.install`. A file that already exists is written, never reseeded, and its other keys stay as they are:
    ```shell
@@ -61,49 +61,52 @@ Expected result: step 4 reports the manifest present and parseable, its url, its
 ## Usage
 
 - Skills are namespaced: `/github:query`, `/github:triage`, `/github:issue`, `/github:review`, `/github:troubleshoot`.
-- The two that take arguments expand them into the body: `/github:review <owner>/<repo> <number>` and `/github:issue <owner>/<repo> <number>`.
-- Ask in plain words: "review PR 12 of `<owner>/<repo>`", "which issues are open on `<owner>/<repo>`".
+- The two that take arguments expand them into the body: `/github:review github/github-mcp-server 12` and `/github:issue github/github-mcp-server 12`.
+- Ask in plain words: "review PR 12 of `github/github-mcp-server`", "which issues are open on `github/github-mcp-server`".
 - Read tools run without a prompt. A comment, a review, a merge, an issue write or a file push asks first.
 - The reads GitHub answers with a model ask too, and they sit in `ask`, not in `allow`.
 
 ### The commit status table
 
 ```shell
-/root/git/shell/my_warp.sh --lib github commit_status
+~/git/shell/my_warp.sh --lib github commit_status
 ```
 
 - One row per project, with `clean` or `N changed path(s)`, `up to date` or `N commit(s) to push`, `N commit(s) behind`, and the open issues of its GitHub repository.
-- The project list comes from `MCP_COMMIT_PROJECTS` in `mcp/conf/mcp.conf`, so the table and the `mcp` tools cover the same projects.
+- The project list is `MCP_COMMIT_PROJECTS`, which lives in `conf/mcp.conf` of the `mcp` project, an external checkout this repository does not ship, so the table and the `mcp` tools cover the same projects. The library sources that file only when that checkout is there; without it the variable stays unset and the command exits non-zero with `MCP_COMMIT_PROJECTS: not set`, so export the variable yourself or point `GITHUB_COMMIT_CONF` at another conf file.
 - It stages, commits and pushes nothing. Nothing schedules it either: run it by hand.
 - A refused record makes the command exit non-zero, after the table has been printed.
 
 The dashboard is called `Commit status`, lives in the `Services` folder, and reads the newest record of each project inside its own time range, one hour back by default.
 
 ```shell
-ansible-playbook -i /root/git/ansible_old/inventory/tofu/ansible_hosts install/github_dashboards.yaml
+ansible-playbook -i ~/git/ansible_old/inventory/tofu/ansible_hosts install/github_dashboards.yaml
 ```
 
-- Run `/root/git/grafana/install/grafana.yaml` first: it creates the directory and the provider the dashboard is read from.
-- The dashboard is served at `http://<grafana guest>:3000/d/commit-status`, within a minute of the copy.
+- The inventory is a generated, git-ignored file: create it with `/ansible:inventory` when it is absent.
+- Run `~/git/grafana/install/grafana.yaml` first: it creates the directory and the provider the dashboard is read from.
+- The dashboard is served on the Grafana guest at port `3000`, path `/d/commit-status`, within a minute of the copy.
 - A table with no row means no run fell inside the time range: run the command, then refresh.
 
 ## Testing
 
 ```shell
-cd /root/git/github
+cd ~/git/github
 ansible-playbook --syntax-check install/github_mcp.yaml
 ansible-playbook --syntax-check install/github_dashboards.yaml
 ansible-lint .
 yamllint -c .yamllint .
 jq empty .eca-plugin/marketplace.json plugins/github/eca.json plugins/github/.eca-plugin/plugin.json install/dashboards/github.json
 ansible-playbook install/github_mcp.yaml --tags verify
-/root/git/shell/my_warp.sh --lib github -s
-/root/git/shell/my_warp.sh --lib github -b '_github_commit_cell'
+~/git/shell/my_warp.sh --lib github -s
+~/git/shell/my_warp.sh --lib github -b '_github_commit_cell'
 skillspector scan . --no-llm
 ```
 
-A pass looks like: `ansible-lint` and `yamllint` at exit `0`, `-s` printing nothing, `--tags verify` reporting `changed=0`, and the scan reporting nothing beyond the `E1 External Transmission` on the endpoint this plugin documents.
+A pass looks like: `ansible-lint` and `yamllint` at exit `0`, `-s` ending on its single `no error found with shellcheck in …` line at exit `0`, `--tags verify` reporting `changed=0`, and the scan at exit `0` with 5 findings, all `E1 External Transmission` on `api.githubcopilot.com`, the endpoint this plugin documents.
 
+- The scan is read on its findings, its coverage and its `safe_to_install` field, never on its recommendation: this repository scores `8` with severity `LOW` and recommendation `CAUTION`, which is what a plugin with one documented endpoint scores. It returns `safe_to_install: false`, accepted here because every finding behind it is that `E1` on `api.githubcopilot.com` and the one file left partially inspected is the parser limit on the library.
+- The coverage reads `95.7 %`, status `partial`, one file partially inspected: a `static_parse_limit` on `code/lib_github.sh:383`, the `eval set --` line a bounded parser cannot resolve. That exception is the accepted one, and any finding other than that `E1` fails the gate.
 - The library gate is the wrapper of the `shell` project, never a raw `bats`, `shellcheck` or `kcov` binary.
 - `-b` takes a regex on the test names, so run the tests you touched. The full suite and the coverage belong to the review.
 - Run `commit_status` by hand once after a change: it is the only end-to-end proof that the table and the records agree.
