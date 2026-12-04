@@ -46,7 +46,7 @@ Two limits of that token, stated once:
    ```shell
    export GITHUB_PERSONAL_ACCESS_TOKEN
    ```
-2. Run the play. It registers the plugin: it seeds `~/.config/eca/config.json` from `~/git/emacs/conf/eca/config.json` when that file is absent, then adds `github-local` with the absolute path of this checkout and `github` to `plugins.install`. A file that already exists is written, never reseeded, and its other keys stay as they are:
+2. Run the play. It registers the plugin: it seeds `${XDG_CONFIG_HOME:-~/.config}/eca/config.json` from `~/git/emacs/conf/eca/config.json` when that file is absent, then adds `github-local` with the absolute path of this checkout and `github` to `plugins.install`. A file that already exists is written, never reseeded, and its other keys stay as they are:
    ```shell
    ansible-playbook install/github_mcp.yaml
    ```
