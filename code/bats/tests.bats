@@ -13,7 +13,7 @@ unset LIB
 CUR_NAME=${FUNCNAME[0]}
 
 # load our shell functions and the library under test
-source $MY_GIT_DIR/shell/lib_shell.sh
+source $MY_GIT_DIR/shell/code/lib_shell.sh
 source $MY_GIT_DIR/github/code/lib_github.sh
 
 CHECK_KO="[KO]"
