@@ -53,7 +53,7 @@ Recorded so a later edit does not silently undo them.
 - **The playbook lint passes**: `ansible-lint .` exits `0` under the `safety` profile of `.ansible-lint`, and `yamllint -c .yamllint .` prints nothing. 
 - **`--syntax-check` passes**: `ansible-playbook --syntax-check install/github_mcp.yaml` and `--syntax-check install/github_dashboards.yaml` before every run.
 - **`--tags verify` passes and changes nothing**: every task of that block reads. The play outside it writes one file, `<XDG_CONFIG_HOME|~/.config>/eca/config.json`, seeding it from `~/git/emacs/conf/eca/config.json` when it is absent and adding `plugins.github-local.source` and `github` to `plugins.install`; a second run and a `--check` run write nothing.
-- **The library gate passes**: `/root/git/shell/my_warp.sh --lib github -s` prints nothing, and its suite runs through `-b '<filter>'`, never a raw binary.
+- **The library gate passes**: `/root/git/shell/code/my_warp.sh --lib github -s` prints nothing, and its suite runs through `-b '<filter>'`, never a raw binary.
 - **The dashboard stays valid**: `jq empty install/dashboards/github.json` passes, every panel id is non-zero and unique, and no panel overlaps another on the 24-column grid.
 - **The manifest declares the hosted server alone**: `mcpServers.github` carries the url, the two headers and no `command` and no `args`.
 - **The allow list holds exactly the read tools the play declares**: `github_mcp_read_tools` in `install/github_mcp.yaml` and the allow list carry the same names, every name is prefixed `github__`, none of the published mutation tools appears, and no read a model answers is in it.

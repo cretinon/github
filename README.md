@@ -69,7 +69,7 @@ Expected result: step 4 reports the manifest present and parseable, its url, its
 ### The commit status table
 
 ```shell
-~/git/shell/my_warp.sh --lib github commit_status
+~/git/shell/code/my_warp.sh --lib github commit_status
 ```
 
 - One row per project, with `clean` or `N changed path(s)`, `up to date` or `N commit(s) to push`, `N commit(s) behind`, and the open issues of its GitHub repository.
@@ -98,8 +98,8 @@ ansible-lint .
 yamllint -c .yamllint .
 jq empty .eca-plugin/marketplace.json plugins/github/eca.json plugins/github/.eca-plugin/plugin.json install/dashboards/github.json
 ansible-playbook install/github_mcp.yaml --tags verify
-~/git/shell/my_warp.sh --lib github -s
-~/git/shell/my_warp.sh --lib github -b '_github_commit_cell'
+~/git/shell/code/my_warp.sh --lib github -s
+~/git/shell/code/my_warp.sh --lib github -b '_github_commit_cell'
 skillspector scan . --no-llm
 ```
 
