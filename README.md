@@ -6,7 +6,7 @@ The ECA plugin that brings GitHub into the editor, and the commit-status table o
 
 GitHub hosts every repository of the fleet and tracks its issues, so the editor needs one road to it and the projects need one table over them.
 
-- **The plugin** reaches GitHub through the hosted GitHub MCP server, with 5 skills and a read-only review sub-agent. Nothing is installed locally, nothing is pinned, and the token is its only state.
+- **The plugin** reaches GitHub through the hosted GitHub MCP server, with 6 skills and a read-only review sub-agent. Nothing is installed locally, nothing is pinned, and the token is its only state.
 - **The status command** prints one row per managed project: the commit, push, behind and open-issue status, and sends one record per project to the log database, which the `Commit status` dashboard reads.
 - **For whom**: the owner of these repositories, at a shell and inside ECA.
 
@@ -23,7 +23,7 @@ A tool the token cannot use disappears instead of failing. A classic PAT is what
 | `install/github_dashboards.yaml` | The dashboard copy, with its own verify block |
 | `install/dashboards/github.json` | The `Commit status` dashboard, uid `commit-status` |
 | `plugins/github/eca.json` | The hosted server, its headers, the `allow` and `ask` lists |
-| `plugins/github/skills/`, `plugins/github/agents/` | The 5 skills and the `github-reviewer` sub-agent |
+| `plugins/github/skills/`, `plugins/github/agents/` | The 6 skills and the `github-reviewer` sub-agent |
 | `plugins/github/README.md` | The components table and the usage rule of each |
 | `.eca-plugin/marketplace.json` | The declaration that this repository is a plugin source |
 
@@ -50,7 +50,7 @@ Two limits of that token, stated once:
    ```shell
    ansible-playbook install/github_mcp.yaml
    ```
-3. Restart ECA, from a shell that exports the token: a session loads plugins when its server starts, not when a chat opens. Then `/plugins` shows `github`, and `/github:` lists its 5 skills.
+3. Restart ECA, from a shell that exports the token: a session loads plugins when its server starts, not when a chat opens. Then `/plugins` shows `github`, and `/github:` lists its 6 skills.
 4. Verify the manifest and the registration. The play reads the disk, so it needs no token and no network:
    ```shell
    ansible-playbook install/github_mcp.yaml --tags verify

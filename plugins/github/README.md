@@ -1,6 +1,6 @@
 # github (ECA plugin)
 
-Personal ECA plugin for GitHub: the hosted GitHub MCP server, five skills and a read-only review sub-agent.
+Personal ECA plugin for GitHub: the hosted GitHub MCP server, six skills and a read-only review sub-agent.
 It is for anyone who reads and reviews GitHub issues and pull requests from inside ECA, with no local server to install.
 
 ## Components
@@ -13,6 +13,7 @@ It is for anyone who reads and reviews GitHub issues and pull requests from insi
 | `skills/triage/` | read, list and act on issues |
 | `skills/issue/` | read one issue, its comments, its labels and its hierarchy |
 | `skills/review/` | review a pull request, its reviews, its threads and its checks |
+| `skills/push/` | push local commits with the token of the environment, and list what is unpushed |
 | `skills/troubleshoot/` | diagnose the plugin: the verify block, the endpoint probe, the journal, the `commit-status` dashboard over 90 days |
 | `agents/github-reviewer.md` | read-only pull request and issue reviewer |
 | `rules/` | empty on purpose: this plugin scopes no file of another service |
@@ -20,9 +21,10 @@ It is for anyone who reads and reviews GitHub issues and pull requests from insi
 
 ## Usage
 
-- The five skills are reached under the plugin name, one per directory of `skills/`: `/github:query`, `/github:triage`, `/github:issue`, `/github:review`, `/github:troubleshoot`.
+- The six skills are reached under the plugin name, one per directory of `skills/`: `/github:query`, `/github:triage`, `/github:issue`, `/github:review`, `/github:push`, `/github:troubleshoot`.
 - `/github:review github/github-mcp-server 12` reviews a pull request: diff, changed files, review threads, CI.
 - `/github:issue github/github-mcp-server 12` reads one issue: comments, labels, hierarchy, URL.
+- `/github:push` lists what each repository holds unpushed, asks, then pushes it with the token of the environment and reads the sha back with `github__get_commit`.
 - Sub-agent: `github-reviewer` in the agent picker.
 - Tools: one name per tool of the server, prefixed `github__`, e.g. `github__pull_request_read`, `github__issue_read`, `github__search_code`.
 - The read tools run without a prompt. Every write asks: a comment, a review, a merge, an issue write, a file push.
@@ -44,7 +46,7 @@ It is for anyone who reads and reviews GitHub issues and pull requests from insi
 ansible-playbook install/github_mcp.yaml
 ```
 
-- Then check the result: `/plugins` lists `github`, and `/github:` offers its five skills.
+- Then check the result: `/plugins` lists `github`, and `/github:` offers its six skills.
 
 ## Egress
 
