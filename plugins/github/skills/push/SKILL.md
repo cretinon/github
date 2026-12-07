@@ -17,6 +17,8 @@ If any tool, CLI, command line or anything fails while loading or running this s
 
 The global configuration sets `credential.helper=netrc`, which decrypts `~/.authinfo.gpg` with `gpg`. No non-interactive shell has that passphrase: the helper prints `gpg: decryption failed: Bad session key`, then `fatal: could not read Username for 'https://github.com'`, and the `pinentry` it may start takes over the terminal the editor runs in. Replacing the helper for that one call keeps `gpg` out of the process tree and leaves the interactive setup untouched.
 
+The `git-credential-guard` hook of this plugin denies every other git call that reaches a remote, so the form of step 3 is the only one that runs: a call without `-c credential.helper=` is stopped before git starts.
+
 ## 1. Inventory
 
 Run this from the git root of the owner, one row per repository:
@@ -71,6 +73,8 @@ One row per repository: its name, the range of commits it sent or "nothing to pu
 
 ## Boundaries
 
+- No git command may reach a remote except the one form of step 3. `git ls-remote`, `git fetch`, `git pull`, `git clone`, `git remote update`, `git remote show`, `git credential fill` and `git submodule update` all consult the helper the same way, and the `git-credential-guard` hook of this plugin denies them: the state a push is verified against is read with `github__get_commit`, never with `git` itself.
+- The inventory of step 1 is local on purpose: `rev-list`, `status` and `rev-parse` never dial the remote, so they need no helper. A command that fails for lack of `-c credential.helper=` was reaching the remote, and it belongs to step 3's form or to `github:query`.
 - Never edit, create or delete the credential files of the owner, nor the global git configuration. The netrc of the owner is the owner's; this skill routes around it and repairs nothing.
 - The owner asks for the push of a named list. The `Never push` rule of another repository's agent instructions stands: this skill never pushes as a side effect of a task about something else.
 - Never `--force`, never `--tags`, never a remote the owner did not name.

@@ -35,3 +35,4 @@ One line per operation: the repository, the number or the ref, what changed, and
 - Never merge, close, delete or force anything the parent did not name in that task.
 - Never edit a file of the checkout: `write_file`, `edit_file` and `move_file` are disabled. A change to the code belongs to the parent, and you report it instead of making it.
 - A token that is unset stops the work. Report the variable to export, and never ask for the value of a token.
+- No git command you run may reach the remote without `-c credential.helper=`: the plugin's `git-credential-guard` hook denies it before git starts, because the helper decrypts the authinfo file of the owner and the pinentry it starts takes over the editor's terminal. Read remote state with the `github__` tools, and push with the form of `github:push` step 3.

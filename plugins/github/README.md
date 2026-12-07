@@ -18,7 +18,7 @@ It is for anyone who reads, reviews and writes GitHub issues and pull requests f
 | `agents/github-reviewer.md` | read-only pull request and issue reviewer |
 | `agents/github-specialist.md` | the GitHub operator: every `github__` tool, with the edit tools of the checkout disabled |
 | `rules/` | empty on purpose: this plugin scopes no file of another service |
-| `hooks/` | absent: no hook |
+| `hooks/` | `git-credential-guard-shell` and `git-credential-guard-tool`: two `preToolCall` hooks, on `eca__shell_command` and `eca__git`, that deny a git call reaching a remote through the helper that decrypts the owner's `~/.authinfo.gpg` |
 
 ## Usage
 
@@ -26,6 +26,7 @@ It is for anyone who reads, reviews and writes GitHub issues and pull requests f
 - `/github:review github/github-mcp-server 12` reviews a pull request: diff, changed files, review threads, CI.
 - `/github:issue github/github-mcp-server 12` reads one issue: comments, labels, hierarchy, URL.
 - `/github:push` lists what each repository holds unpushed, asks, then pushes it with the token of the environment and reads the sha back with `github__get_commit`.
+- A git call that would reach a remote through the netrc helper is blocked before it starts, by the `git-credential-guard` hook: that helper decrypts `~/.authinfo.gpg`, and its passphrase prompt takes over the terminal the editor runs in. The denial names the two ways forward, the helper replaced as `github:push` step 3 does it, or a read through the `github__` tools.
 - Sub-agents: `github-reviewer` and `github-specialist` in the agent picker. `github-reviewer` reads and reports; `github-specialist` also writes, so a comment, a review, an issue, a branch, a file or a pull request goes through it.
 - `install/github_mcp.yaml` hides the `github` server from the `code` agent, so the tools live in the two sub-agents alone: from the main chat you delegate the GitHub work instead of calling a `github__` tool. The `ask` list still stands, so every write the specialist attempts waits for the owner.
 - Tools: one name per tool of the server, prefixed `github__`, e.g. `github__pull_request_read`, `github__issue_read`, `github__search_code`.

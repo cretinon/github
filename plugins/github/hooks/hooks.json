@@ -1,0 +1,32 @@
+{
+  "git-credential-guard-shell": {
+    "type": "preToolCall",
+    "matcher": {
+      "eca__shell_command": {}
+    },
+    "visible": false,
+    "description": "Deny a shell git call that would reach the remote through the netrc helper, which decrypts the authinfo file of the owner and prompts over the editor",
+    "actions": [
+      {
+        "type": "shell",
+        "file": "${plugin:root}/hooks/git-credential-guard.sh",
+        "timeout": 10000
+      }
+    ]
+  },
+  "git-credential-guard-tool": {
+    "type": "preToolCall",
+    "matcher": {
+      "eca__git": {}
+    },
+    "visible": false,
+    "description": "Deny a git tool call that would reach the remote through the netrc helper, which decrypts the authinfo file of the owner and prompts over the editor",
+    "actions": [
+      {
+        "type": "shell",
+        "file": "${plugin:root}/hooks/git-credential-guard.sh",
+        "timeout": 10000
+      }
+    ]
+  }
+}

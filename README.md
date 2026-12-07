@@ -97,17 +97,19 @@ ansible-playbook --syntax-check install/github_mcp.yaml
 ansible-playbook --syntax-check install/github_dashboards.yaml
 ansible-lint .
 yamllint -c .yamllint .
-jq empty .eca-plugin/marketplace.json plugins/github/eca.json plugins/github/.eca-plugin/plugin.json install/dashboards/github.json
+jq empty .eca-plugin/marketplace.json plugins/github/eca.json plugins/github/.eca-plugin/plugin.json plugins/github/hooks/hooks.json install/dashboards/github.json
+bash -n plugins/github/hooks/git-credential-guard.sh
+shellcheck plugins/github/hooks/git-credential-guard.sh
 ansible-playbook install/github_mcp.yaml --tags verify
 ~/git/shell/code/my_warp.sh --lib github -s
 ~/git/shell/code/my_warp.sh --lib github -b '_github_commit_cell'
 skillspector scan . --no-llm
 ```
 
-A pass looks like: `ansible-lint` and `yamllint` at exit `0`, `-s` ending on its single `no error found with shellcheck in …` line at exit `0`, `--tags verify` reporting `changed=0`, and the scan at exit `0` with 5 findings, all `E1 External Transmission` on `api.githubcopilot.com`, the endpoint this plugin documents.
+A pass looks like: `ansible-lint` and `yamllint` at exit `0`, `bash -n` and `shellcheck` silent on the hook, `-s` ending on its single `no error found with shellcheck in …` line at exit `0`, `--tags verify` reporting `changed=0`, and the scan at exit `0` with 5 findings, all `E1 External Transmission` on `api.githubcopilot.com`, the endpoint this plugin documents.
 
-- The scan is read on its findings, its coverage and its `safe_to_install` field, never on its recommendation: this repository scores `8` with severity `LOW` and recommendation `CAUTION`, which is what a plugin with one documented endpoint scores. It returns `safe_to_install: false`, accepted here because every finding behind it is that `E1` on `api.githubcopilot.com` and the one file left partially inspected is the parser limit on the library.
-- The coverage reads `95.7 %`, status `partial`, one file partially inspected: a `static_parse_limit` on `code/lib_github.sh:383`, the `eval set --` line a bounded parser cannot resolve. That exception is the accepted one, and any finding other than that `E1` fails the gate.
+- The scan is read on its findings, its coverage and its `safe_to_install` field, never on its recommendation: this repository scores `8` with severity `LOW` and recommendation `CAUTION`, which is what a plugin with one documented endpoint scores. It returns `safe_to_install: false`, accepted here because every finding behind it is that `E1` on `api.githubcopilot.com` and the files left partially inspected are parser limits, on the library and on the hook.
+- The coverage reads `92.6 %`, status `partial`, two files partially inspected: a `static_parse_limit` on `code/lib_github.sh:383`, the `eval set --` line a bounded parser cannot resolve, and one on `plugins/github/hooks/hooks.json`, whose `file` action it cannot resolve to a command. Those two exceptions are the accepted ones, and any finding other than that `E1` fails the gate.
 - The library gate is the wrapper of the `shell` project, never a raw `bats`, `shellcheck` or `kcov` binary.
 - `-b` takes a regex on the test names, so run the tests you touched. The full suite and the coverage belong to the review.
 - Run `commit_status` by hand once after a change: it is the only end-to-end proof that the table and the records agree.
