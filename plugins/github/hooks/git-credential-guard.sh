@@ -14,7 +14,9 @@
 # that may reach a remote therefore has to replace the helper, as `github:push` step 3 does.
 #
 # The guard is best effort: it reads the command line the agent passes, so a remote reached
-# through a script, a Makefile or an alias is invisible to it.
+# through a script, a Makefile or an alias is invisible to it. The wrappers a command may hide
+# behind are looked through (`timeout 30`, `nice -n 5`, `bash -c`, a subshell), never the body of
+# the script they run.
 #
 # Standalone: ECA runs this file without the my_warp runtime, so the validation helpers and
 # the telemetry hooks of the shell library do not apply.
@@ -117,18 +119,20 @@ _hook_authinfo () {
 }
 
 # call: _hook_segments ($1:command)
-# description: Splits a command line into its simple commands on `;`, `&&`, `||`, `|` and newlines, so each one is inspected on its own.
+# description: Splits a command line into its simple commands on `;`, `&&`, `||`, `|`, newlines, and on a subshell or a command substitution, so each one is inspected on its own.
 # example: _hook_segments "git status && git push origin main"
+# example: _hook_segments 'echo "$(git ls-remote origin)"'    # -> echo "$  /  git ls-remote origin)"
 # return: `0` — one simple command per line.
 _hook_segments () {
-    printf '%s' "$1" | sed -e 's/&&/\n/g' -e 's/||/\n/g' -e 's/[;|]/\n/g'
+    printf '%s' "$1" | sed -e 's/&&/\n/g' -e 's/||/\n/g' -e 's/[;|]/\n/g' -e 's/(/\n/g' -e 's/`/\n/g'
 
     return 0
 }
 
 # call: _hook_subcommand ($1:segment)
-# description: Prints `SUBCMD ARG` of one simple command, where SUBCMD is the git subcommand and ARG the word after it, both empty when the segment runs no git.
+# description: Prints `SUBCMD ARG` of one simple command, where SUBCMD is the git subcommand and ARG the word after it, both empty when the segment runs no git. The wrappers in front of the command, and the options they take, are looked through, so `timeout 30 git push` names `push` as `git push` does.
 # example: _hook_subcommand "git -C /root/git/mcp -c credential.helper= push origin main"  # -> push origin
+# example: _hook_subcommand "timeout 30 git -C /root/git/mcp ls-remote origin"             # -> ls-remote origin
 # example: _hook_subcommand "read -ra x <<< y"                                            # -> " "
 # return: `0` — the two fields were printed, possibly empty.
 _hook_subcommand () {
@@ -139,19 +143,25 @@ _hook_subcommand () {
     local __count
     local __result=" "
 
-    read -ra __words <<< "$1"
+    read -ra __words <<< "$(printf '%s' "$1" | tr -d "\"'()\`\$")"
     __count=${#__words[@]}
 
-    # Skip the wrappers and the assignments that precede the command itself.
+    # Skip the wrappers, their options and the assignments that precede the command itself.
     while [ "$__index" -lt "$__count" ]; do
         __word="${__words[$__index]}"
+
+        if [ "${__word##*/}" = "git" ]; then
+            break
+        fi
+
         case "$__word" in
-            [A-Za-z_]*=*|env|sudo|command|nohup|time|[0-9.]*s|[0-9]*) __index=$((__index + 1)) ;;
+            [A-Za-z_]*=*|env|sudo|command|exec|eval|nohup|time|nice|ionice|timeout|stdbuf|flock|setsid|chrt|taskset|xargs|sh|bash|dash|zsh|ksh|ash|if|then|elif|else|while|until|do|'!'|'{'|'(') __index=$((__index + 1)) ;;
+            -*|+[0-9]*|[0-9]*|[0-9.]*[smhd]|/*|./*|../*) __index=$((__index + 1)) ;;
             *) break ;;
         esac
     done
 
-    if [ "$__index" -lt "$__count" ] && [ "${__words[$__index]}" = "git" ]; then
+    if [ "$__index" -lt "$__count" ] && [ "${__words[$__index]##*/}" = "git" ]; then
         __index=$((__index + 1))
 
         # Skip the global options of git, and the value of the ones that take an argument.
