@@ -2,7 +2,7 @@
   "plugins": [
     {
       "name": "github",
-      "description": "GitHub from the editor: the hosted MCP server, five skills and a read-only PR reviewer",
+      "description": "GitHub from the editor: the hosted MCP server, six skills, a read-only reviewer and a GitHub operator",
       "source": "plugins/github"
     }
   ]

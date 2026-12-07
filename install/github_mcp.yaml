@@ -17,6 +17,11 @@
     github_mcp_eca_seed_config: "{{ github_mcp_home }}/git/emacs/conf/eca/config.json"
     github_mcp_eca_source_name: github-local
     github_mcp_eca_plugin: github
+    github_mcp_agents_hidden_from:
+      - code
+    github_mcp_agents_builtin_disabled:
+      code:
+        - preview_file_change
     github_mcp_env_home: "${env:HOME}"
     github_mcp_write_tools:
       - add_automation_to_group
@@ -224,6 +229,23 @@
         github_mcp_eca_plugins: >-
           {{ (github_mcp_eca_config_json.get('plugins') if github_mcp_eca_config_json is mapping else {}) | default({}, true) }}
 
+    - name: Note the agent rules the configuration declares
+      ansible.builtin.set_fact:
+        github_mcp_eca_agents: >-
+          {{ (github_mcp_eca_config_json.get('agent') if github_mcp_eca_config_json is mapping else {}) | default({}, true) }}
+
+    - name: Note the agent rules with the github server hidden
+      ansible.builtin.set_fact:
+        github_mcp_eca_agents_hidden: >-
+          {%- set hidden = namespace(agents={}) -%}
+          {%- for agent in github_mcp_agents_hidden_from -%}
+          {%- set rules = (github_mcp_eca_agents.get(agent) if github_mcp_eca_agents is mapping else {}) | default({}, true) -%}
+          {%- set builtin = github_mcp_agents_builtin_disabled.get(agent) | default([], true) -%}
+          {%- set hidden_tools = (builtin + ((rules.get('disabledTools') if rules is mapping else []) | default([], true))) | unique | list -%}
+          {%- set hidden.agents = hidden.agents | combine({agent: rules | combine({'disabledTools': (hidden_tools if github_mcp_server_name in hidden_tools else hidden_tools + [github_mcp_server_name])}, recursive=True)}) -%}
+          {%- endfor -%}
+          {{ github_mcp_eca_agents | combine(hidden.agents, recursive=True) }}
+
     - name: Note the source the configuration already declares
       ansible.builtin.set_fact:
         github_mcp_eca_source_declared: >-
@@ -266,13 +288,16 @@
              if github_mcp_eca_plugin in (github_mcp_eca_plugins.get('install') | default([], true))
              else ((github_mcp_eca_plugins.get('install') | default([], true)) + [github_mcp_eca_plugin]) }}
 
-    - name: Note the configuration with the plugin
+    - name: Note the configuration with the plugin and the github server hidden
       ansible.builtin.set_fact:
         github_mcp_eca_config_plugin: >-
-          {{ github_mcp_eca_config_json | combine({'plugins': github_mcp_eca_plugins | combine({
-               github_mcp_eca_source_name: {'source': github_mcp_repository_root},
-               'install': github_mcp_eca_install
-             }, recursive=True)}, recursive=True) }}
+          {{ github_mcp_eca_config_json | combine({
+               'plugins': github_mcp_eca_plugins | combine({
+                 github_mcp_eca_source_name: {'source': github_mcp_repository_root},
+                 'install': github_mcp_eca_install
+               }, recursive=True),
+               'agent': github_mcp_eca_agents_hidden
+             }, recursive=True) }}
 
     - name: Register the plugin in the configuration of ECA
       ansible.builtin.copy:
@@ -485,3 +510,40 @@
               ({{ ansible_failed_result.msg | default('see the task output') }}).
               Run this play without `--tags verify` to seed and register the file, then
               restart ECA.
+
+    - name: Read the configuration of ECA, the agents aside
+      ansible.builtin.set_fact:
+        github_mcp_verify_hidden_config: >-
+          {{ (lookup('ansible.builtin.file', github_mcp_eca_config) | from_yaml | default({}, true))
+             if (github_mcp_verify_eca_config_file.stat.exists | default(false)) else {} }}
+      when: not ansible_check_mode
+      tags: verify
+
+    - name: Require the github server to be hidden from the agents this play names
+      ansible.builtin.assert:
+        that:
+          - github_mcp_verify_hidden_config.get('agent') | default({}, true) is mapping
+          - github_mcp_server_name in ((github_mcp_verify_hidden_config.get('agent') | default({}, true)).get(item, {}).get('disabledTools') | default([], true))
+        fail_msg: >-
+          {{ github_mcp_eca_config }} leaves the `{{ github_mcp_server_name }}` server visible to the
+          agent `{{ item }}`: this play hides it there, so the github tools load in the sub-agents
+          that keep them and in no other agent. Run this play without `--tags verify` to write it,
+          then run this check again.
+        quiet: true
+      loop: "{{ github_mcp_agents_hidden_from }}"
+      when: not ansible_check_mode
+      tags: verify
+
+    - name: Require the builtin disabled tools of those agents to survive
+      ansible.builtin.assert:
+        that:
+          - ((github_mcp_agents_builtin_disabled.get(item) | default([], true)) | difference((github_mcp_verify_hidden_config.get('agent') | default({}, true)).get(item, {}).get('disabledTools') | default([], true)) | length) == 0
+        fail_msg: >-
+          {{ github_mcp_eca_config }} drops a tool the builtin `{{ item }}` agent disables: a config
+          list replaces the builtin one instead of extending it, so this play writes the two
+          together. Add the missing name to github_mcp_agents_builtin_disabled, run this play
+          without `--tags verify`, then run this check again.
+        quiet: true
+      loop: "{{ github_mcp_agents_hidden_from }}"
+      when: not ansible_check_mode
+      tags: verify

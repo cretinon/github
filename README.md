@@ -6,7 +6,7 @@ The ECA plugin that brings GitHub into the editor, and the commit-status table o
 
 GitHub hosts every repository of the fleet and tracks its issues, so the editor needs one road to it and the projects need one table over them.
 
-- **The plugin** reaches GitHub through the hosted GitHub MCP server, with 6 skills and a read-only review sub-agent. Nothing is installed locally, nothing is pinned, and the token is its only state.
+- **The plugin** reaches GitHub through the hosted GitHub MCP server, with 6 skills and two sub-agents: a read-only reviewer and a GitHub operator. Nothing is installed locally, nothing is pinned, and the token is its only state.
 - **The status command** prints one row per managed project: the commit, push, behind and open-issue status, and sends one record per project to the log database, which the `Commit status` dashboard reads.
 - **For whom**: the owner of these repositories, at a shell and inside ECA.
 
@@ -23,7 +23,7 @@ A tool the token cannot use disappears instead of failing. A classic PAT is what
 | `install/github_dashboards.yaml` | The dashboard copy, with its own verify block |
 | `install/dashboards/github.json` | The `Commit status` dashboard, uid `commit-status` |
 | `plugins/github/eca.json` | The hosted server, its headers, the `allow` and `ask` lists |
-| `plugins/github/skills/`, `plugins/github/agents/` | The 6 skills and the `github-reviewer` sub-agent |
+| `plugins/github/skills/`, `plugins/github/agents/` | The 6 skills and the `github-reviewer` and `github-specialist` sub-agents |
 | `plugins/github/README.md` | The components table and the usage rule of each |
 | `.eca-plugin/marketplace.json` | The declaration that this repository is a plugin source |
 
@@ -46,7 +46,7 @@ Two limits of that token, stated once:
    ```shell
    export GITHUB_PERSONAL_ACCESS_TOKEN
    ```
-2. Run the play. It registers the plugin: it seeds `${XDG_CONFIG_HOME:-~/.config}/eca/config.json` from `~/git/emacs/conf/eca/config.json` when that file is absent, then adds `github-local` with the absolute path of this checkout and `github` to `plugins.install`. A file that already exists is written, never reseeded, and its other keys stay as they are:
+2. Run the play. It registers the plugin: it seeds `${XDG_CONFIG_HOME:-~/.config}/eca/config.json` from `~/git/emacs/conf/eca/config.json` when that file is absent, then adds `github-local` with the absolute path of this checkout and `github` to `plugins.install`, and hides the `github` server from the agents named by `github_mcp_agents_hidden_from`. A file that already exists is written, never reseeded, and its other keys stay as they are:
    ```shell
    ansible-playbook install/github_mcp.yaml
    ```
@@ -56,13 +56,14 @@ Two limits of that token, stated once:
    ansible-playbook install/github_mcp.yaml --tags verify
    ```
 
-Expected result: step 4 reports the manifest present and parseable, its url, its two headers, an allow list that matches `github_mcp_read_tools` name for name, and the ECA configuration that loads `github` from this checkout.
+Expected result: step 4 reports the manifest present and parseable, its url, its two headers, an allow list that matches `github_mcp_read_tools` name for name, the ECA configuration that loads `github` from this checkout, and each agent of `github_mcp_agents_hidden_from` carrying `github` in its `disabledTools`.
 
 ## Usage
 
 - Skills are namespaced: `/github:query`, `/github:triage`, `/github:issue`, `/github:review`, `/github:troubleshoot`.
 - The two that take arguments expand them into the body: `/github:review github/github-mcp-server 12` and `/github:issue github/github-mcp-server 12`.
 - Ask in plain words: "review PR 12 of `github/github-mcp-server`", "which issues are open on `github/github-mcp-server`".
+- The `github` server is hidden from the `code` agent, so the `github__` tools are used through a sub-agent: `github-reviewer` reads and reports, `github-specialist` also writes. Delegate the GitHub work instead of calling a tool from the main chat.
 - Read tools run without a prompt. A comment, a review, a merge, an issue write or a file push asks first.
 - The reads GitHub answers with a model ask too, and they sit in `ask`, not in `allow`.
 

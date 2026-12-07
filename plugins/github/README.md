@@ -1,7 +1,7 @@
 # github (ECA plugin)
 
-Personal ECA plugin for GitHub: the hosted GitHub MCP server, six skills and a read-only review sub-agent.
-It is for anyone who reads and reviews GitHub issues and pull requests from inside ECA, with no local server to install.
+Personal ECA plugin for GitHub: the hosted GitHub MCP server, six skills and two sub-agents.
+It is for anyone who reads, reviews and writes GitHub issues and pull requests from inside ECA, with no local server to install.
 
 ## Components
 
@@ -16,6 +16,7 @@ It is for anyone who reads and reviews GitHub issues and pull requests from insi
 | `skills/push/` | push local commits with the token of the environment, and list what is unpushed |
 | `skills/troubleshoot/` | diagnose the plugin: the verify block, the endpoint probe, the journal, the `commit-status` dashboard over 90 days |
 | `agents/github-reviewer.md` | read-only pull request and issue reviewer |
+| `agents/github-specialist.md` | the GitHub operator: every `github__` tool, with the edit tools of the checkout disabled |
 | `rules/` | empty on purpose: this plugin scopes no file of another service |
 | `hooks/` | absent: no hook |
 
@@ -25,7 +26,8 @@ It is for anyone who reads and reviews GitHub issues and pull requests from insi
 - `/github:review github/github-mcp-server 12` reviews a pull request: diff, changed files, review threads, CI.
 - `/github:issue github/github-mcp-server 12` reads one issue: comments, labels, hierarchy, URL.
 - `/github:push` lists what each repository holds unpushed, asks, then pushes it with the token of the environment and reads the sha back with `github__get_commit`.
-- Sub-agent: `github-reviewer` in the agent picker.
+- Sub-agents: `github-reviewer` and `github-specialist` in the agent picker. `github-reviewer` reads and reports; `github-specialist` also writes, so a comment, a review, an issue, a branch, a file or a pull request goes through it.
+- `install/github_mcp.yaml` hides the `github` server from the `code` agent, so the tools live in the two sub-agents alone: from the main chat you delegate the GitHub work instead of calling a `github__` tool. The `ask` list still stands, so every write the specialist attempts waits for the owner.
 - Tools: one name per tool of the server, prefixed `github__`, e.g. `github__pull_request_read`, `github__issue_read`, `github__search_code`.
 - The read tools run without a prompt. Every write asks: a comment, a review, a merge, an issue write, a file push.
 - Every read tool the server publishes is pre-approved, the ones a model answers aside, and `install/github_mcp.yaml` declares the same names: `--tags verify` fails when the allow list and `github_mcp_read_tools` disagree, so a tool GitHub renames or retires cannot sit in the allow list unanswered.
