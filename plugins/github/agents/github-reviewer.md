@@ -7,7 +7,6 @@ disabledTools:
   - edit_file
   - move_file
   - git
-  - shell_command
   - github__add_comment_to_pending_review
   - github__add_issue_comment
   - github__add_reply_to_pull_request_comment
