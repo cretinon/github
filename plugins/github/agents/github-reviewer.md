@@ -24,6 +24,14 @@ disabledTools:
   - github__sub_issue_write
   - github__update_pull_request
   - github__update_pull_request_branch
+  - ansible
+  - ansible-know
+  - redis
+  - redis-docs
+  - victoria_logs
+  - victoria_metrics
+  - graphify
+  - skillspector
 ---
 
 # GitHub reviewer

@@ -6,6 +6,14 @@ disabledTools:
   - write_file
   - edit_file
   - move_file
+  - ansible
+  - ansible-know
+  - redis
+  - redis-docs
+  - victoria_logs
+  - victoria_metrics
+  - graphify
+  - skillspector
 ---
 
 # GitHub specialist
