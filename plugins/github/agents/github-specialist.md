@@ -14,6 +14,7 @@ disabledTools:
   - victoria_metrics
   - graphify
   - skillspector
+  - pihole
 ---
 
 # GitHub specialist
