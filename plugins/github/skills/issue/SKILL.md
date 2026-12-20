@@ -3,10 +3,6 @@ name: issue
 description: "Read a GitHub issue and the comments of its thread through the github tools, then report it in a fixed order. Use when asked what an issue says, to read or summarise one issue of a repository, or to show its labels, comments and URL."
 ---
 
-## MANDATORY
-
-If any tool, CLI, command line or anything fails while loading or running this skill: stop immediately and report the failure to the user.
-
 # Read an issue
 
 ## Inputs

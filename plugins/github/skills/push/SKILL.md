@@ -3,10 +3,6 @@ name: push
 description: "Push the commits of the local repositories with the token the environment already carries, bypassing the gpg netrc helper. Use when asked to push commits or a repository, to list which repositories are unpushed, or when a push fails with 'could not read Username' or 'Bad session key'."
 ---
 
-## MANDATORY
-
-If any tool, CLI, command line or anything fails while loading or running this skill: stop immediately and report the failure to the user.
-
 # Push commits
 
 ## Inputs
