@@ -43,7 +43,7 @@ bash ~/git/shell/code/my_warp.sh --lib github -b '_github_commit_cell'
 
 - `--tags verify` reads the disk and never the network: the token lives outside the shell that runs the gate.
 - A pass is `changed=0` from the verify run, silence from `jq`, from `bash -n` and from `shellcheck`, and `no error found with shellcheck` at exit `0` from `-s`.
-- `-b` takes a regex on the test names, so run the tests you touched. The full suite and the coverage belong to the `code_reviewer` sub-agent.
+- `-b` takes a regex on the test names, so run the tests you touched. The full suite and the coverage belong to the `workers-code-reviewer` sub-agent.
 - The library gate is the wrapper of the `shell` repository, never a raw `bats`, `shellcheck` or `kcov` binary.
 
 ## Configuration
@@ -76,7 +76,7 @@ bash ~/git/shell/code/my_warp.sh --lib github -b '_github_commit_cell'
 - The full gate, its order and what each row proves: see [README.md](./README.md#testing).
 - `--tags verify` is the behavioural half: it proves the manifest, the approval surface and the plugin registration.
 - `~/git/github` is not entered by the gate: every command above runs from the root of this repository.
-- The library gate runs the tests you touched, and the `code_reviewer` sub-agent runs all of them with the coverage.
+- The library gate runs the tests you touched, and the `workers-code-reviewer` sub-agent runs all of them with the coverage.
 - Run `commit_status` by hand once after a change: it is the only end-to-end proof that the table and the records agree.
 
 ## Code Style
