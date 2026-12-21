@@ -1,0 +1,213 @@
+---
+- name: Read the configuration of ECA
+  ansible.builtin.stat:
+    path: "{{ github_mcp_eca_config }}"
+  register: github_mcp_verify_eca_config_file
+  tags: verify
+
+- name: Read the static scan of the plugin content
+  ansible.builtin.command:
+    argv:
+      - "{{ github_mcp_skillspector_bin }}"
+      - scan
+      - "{{ github_mcp_scan_target }}"
+      - --no-llm
+      - --format
+      - json
+  register: github_mcp_verify_scan
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: verify
+
+- name: Check the registration of the plugin in the configuration of ECA
+  tags: verify
+  block:
+    - name: Read the configuration of ECA
+      ansible.builtin.set_fact:
+        github_mcp_verify_eca_config: >-
+          {{ (lookup('ansible.builtin.file', github_mcp_eca_config) | from_yaml | default({}, true))
+             if github_mcp_verify_eca_config_file.stat.exists | default(false) else {} }}
+
+    - name: Read the marketplace of this repository
+      ansible.builtin.set_fact:
+        github_mcp_verify_eca_marketplace: >-
+          {{ lookup('ansible.builtin.file', github_mcp_repository_root ~ '/.eca-plugin/marketplace.json') | from_yaml | default({}, true) }}
+
+    - name: Read the manifest the marketplace names
+      ansible.builtin.set_fact:
+        github_mcp_verify_eca_marketplace_manifest: >-
+          {{ lookup('ansible.builtin.file',
+                    github_mcp_repository_root ~ '/'
+                    ~ (github_mcp_verify_eca_marketplace.get('plugins') | selectattr('name', 'equalto', github_mcp_eca_plugin) | map(attribute='source') | first)
+                    ~ '/eca.json') | from_yaml | default({}, true) }}
+
+    - name: Note the plugin sources the configuration declares
+      ansible.builtin.set_fact:
+        github_mcp_verify_eca_plugins: >-
+          {{ (github_mcp_verify_eca_config.get('plugins') if github_mcp_verify_eca_config is mapping else {}) | default({}, true) }}
+
+    - name: Note the registration the configuration carries
+      ansible.builtin.set_fact:
+        github_mcp_verify_eca_install: >-
+          {{ (github_mcp_verify_eca_plugins.get('install') if github_mcp_verify_eca_plugins is mapping else []) | default([], true) }}
+        github_mcp_verify_eca_source: >-
+          {{ (github_mcp_verify_eca_plugins.get(github_mcp_eca_source_name) if github_mcp_verify_eca_plugins is mapping else {}) | default({}, true) }}
+
+    - name: Resolve the source the configuration registers
+      ansible.builtin.set_fact:
+        github_mcp_verify_eca_source_path: >-
+          {{ ((github_mcp_verify_eca_source.get('source', '') if github_mcp_verify_eca_source is mapping else '') | default('', true) | string)
+             | replace(github_mcp_env_home, github_mcp_home) | regex_replace('/+$', '') }}
+
+    - name: Note the scan the plugin content answered
+      ansible.builtin.set_fact:
+        github_mcp_verify_scan_json: >-
+          {{ (github_mcp_verify_scan.stdout | default('', true) | trim | from_json | default({}, true))
+             if (github_mcp_verify_scan.stdout | default('', true) | trim) is search('^\{')
+             else {} }}
+
+    - name: Note the findings the scan answered and the findings this play accepts
+      ansible.builtin.set_fact:
+        github_mcp_verify_findings: >-
+          {{ github_mcp_verify_scan_json.get('issues', [])
+             | map(attribute='id') | list
+             | zip(github_mcp_verify_scan_json.get('issues', []) | map(attribute='pattern') | list,
+                   github_mcp_verify_scan_json.get('issues', []) | map(attribute='location.file') | list,
+                   github_mcp_verify_scan_json.get('issues', []) | map(attribute='finding') | list)
+             | map('join', '|') | list }}
+        github_mcp_verify_findings_accepted: >-
+          {{ github_mcp_scan_accepted_findings
+             | map(attribute='id') | list
+             | zip(github_mcp_scan_accepted_findings | map(attribute='pattern') | list,
+                   github_mcp_scan_accepted_findings | map(attribute='path') | list,
+                   github_mcp_scan_accepted_findings | map(attribute='finding') | list)
+             | map('join', '|') | list }}
+
+    - name: Require the configuration of ECA to load the plugin this play verifies
+      ansible.builtin.assert:
+        that:
+          - github_mcp_verify_eca_config_file.stat.exists | default(false)
+          - github_mcp_verify_eca_config is mapping
+          - github_mcp_verify_eca_plugins is mapping
+          - github_mcp_verify_eca_source is mapping
+          - github_mcp_verify_eca_source_path == github_mcp_repository_root
+          - github_mcp_eca_plugin in github_mcp_verify_eca_install
+          - (github_mcp_verify_eca_marketplace.get('plugins') | default([]) | selectattr('name', 'equalto', github_mcp_eca_plugin) | list | length) == 1
+          - github_mcp_verify_eca_marketplace_manifest.get('mcpServers', {}).get(github_mcp_server_name, {}).get('url', '') == github_mcp_server_url
+          - github_mcp_verify_scan.rc | default(1) == 0
+          - github_mcp_verify_scan_json.get('execution_successful', false) | bool
+          - github_mcp_verify_scan_json.get('risk_assessment', {}).get('score', 999) | int <= github_mcp_scan_max_score | int
+          - github_mcp_verify_scan_json.get('analysis_completeness', {}).get('entirely_uninspected_files', 1) | int == 0
+          - (github_mcp_verify_findings | sort) == (github_mcp_verify_findings_accepted | sort)
+          - github_mcp_verify_scan_json.get('analysis_completeness', {}).get('partially_inspected_files', 1) | int <= github_mcp_scan_max_partial | int
+          - (github_mcp_verify_scan_json.get('analysis_completeness', {}).get('ledger_exceptions', []) | map(attribute='path') | unique | difference(github_mcp_scan_partial_paths) | length) == 0
+        fail_msg: >-
+          {{ github_mcp_eca_config }} does not load {{ github_mcp_eca_plugin }} from
+          {{ github_mcp_repository_root }}: it declares plugins.{{ github_mcp_eca_source_name }}
+          as `{{ github_mcp_verify_eca_source | default({}) | to_json }}` and plugins.install as
+          `{{ github_mcp_verify_eca_install | default([]) | to_json }}`, while the marketplace
+          {{ github_mcp_repository_root }}/.eca-plugin/marketplace.json declares
+          `{{ github_mcp_verify_eca_marketplace.get('plugins') | default([]) | map(attribute='name') | list | to_json }}`.
+          The static scan of {{ github_mcp_scan_target }} exits
+          {{ github_mcp_verify_scan.rc | default('nothing') }} and scores
+          {{ github_mcp_verify_scan_json.get('risk_assessment', {}).get('score', 'nothing') }}
+          ({{ github_mcp_verify_scan_json.get('risk_assessment', {}).get('recommendation', 'nothing') }})
+          against a band of {{ github_mcp_scan_max_score }}, with the findings
+          `{{ github_mcp_verify_findings | sort | to_json }}` where this play requires exactly
+          `{{ github_mcp_verify_findings_accepted | sort | to_json }}`, finding by finding, so
+          `{{ (github_mcp_verify_findings | symmetric_difference(github_mcp_verify_findings_accepted)) | sort | to_json }}`
+          is what one side carries and the other does not, an unexpected finding or a missing one.
+          Its coverage is
+          {{ github_mcp_verify_scan_json.get('analysis_completeness', {}).get('coverage_percent', 'nothing') }} %, with
+          {{ github_mcp_verify_scan_json.get('analysis_completeness', {}).get('partially_inspected_files', 'nothing') }}
+          partial against at most {{ github_mcp_scan_max_partial }} and
+          {{ github_mcp_verify_scan_json.get('analysis_completeness', {}).get('entirely_uninspected_files', 'nothing') }}
+          uninspected, naming
+          `{{ github_mcp_verify_scan_json.get('analysis_completeness', {}).get('ledger_exceptions', []) | map(attribute='path') | unique | list | to_json }}`
+          for
+          `{{ github_mcp_verify_scan_json.get('analysis_completeness', {}).get('ledger_exceptions', []) | map(attribute='reason_code') | unique | list | to_json }}`:
+          a file the scan leaves uninspected fails here, and the partially inspected ones must be
+          `{{ github_mcp_scan_partial_paths | to_json }}`, the parser limits the Testing section of
+          plugins/github/README.md names.
+          Run this play without `--tags verify` to write the registration, then restart ECA:
+          a session loads plugins when its server starts, not when a chat opens. For a
+          finding, run `{{ github_mcp_skillspector_bin }} scan {{ github_mcp_scan_target }} --no-llm`
+          and read it, or install the scanner with the skillspector service.
+        success_msg: >-
+          {{ github_mcp_eca_config }} loads {{ github_mcp_eca_plugin }} from
+          {{ github_mcp_repository_root }}, whose manifest hosts the server above, and its
+          content scans {{ github_mcp_verify_scan_json.get('risk_assessment', {}).get('score') }}
+          against a band of {{ github_mcp_scan_max_score }} with the accepted findings
+          `{{ github_mcp_verify_findings | to_json }}`,
+          over
+          {{ github_mcp_verify_scan_json.get('analysis_completeness', {}).get('coverage_percent', 'nothing') }} % of
+          its files, with
+          {{ github_mcp_verify_scan_json.get('analysis_completeness', {}).get('partially_inspected_files', 'nothing') }}
+          partial against at most {{ github_mcp_scan_max_partial }}:
+          `{{ github_mcp_verify_scan_json.get('analysis_completeness', {}).get('ledger_exceptions', []) | map(attribute='path') | unique | list | to_json }}`:
+          restart ECA to pick the plugin up
+      when: not ansible_check_mode
+  rescue:
+    - name: Report the configuration that does not load the plugin
+      ansible.builtin.fail:
+        msg: >-
+          {{ github_mcp_eca_config }} cannot be read as the configuration that loads
+          {{ github_mcp_eca_plugin }} from {{ github_mcp_repository_root }}, or that
+          marketplace does not declare it
+          ({{ ansible_failed_result.msg | default('see the task output') }}).
+          Run this play without `--tags verify` to seed and register the file, then
+          restart ECA.
+
+- name: Read the configuration of ECA, the agents aside
+  ansible.builtin.set_fact:
+    github_mcp_verify_hidden_config: >-
+      {{ (lookup('ansible.builtin.file', github_mcp_eca_config) | from_yaml | default({}, true))
+         if (github_mcp_verify_eca_config_file.stat.exists | default(false)) else {} }}
+  when: not ansible_check_mode
+  tags: verify
+
+- name: Require the github server to be hidden from the agents this play names
+  ansible.builtin.assert:
+    that:
+      - github_mcp_verify_hidden_config.get('agent') | default({}, true) is mapping
+      - github_mcp_server_name in ((github_mcp_verify_hidden_config.get('agent') | default({}, true)).get(item, {}).get('disabledTools') | default([], true))
+    fail_msg: >-
+      {{ github_mcp_eca_config }} leaves the `{{ github_mcp_server_name }}` server visible to the
+      agent `{{ item }}`: this play hides it there, so the github tools load in the sub-agents
+      that keep them and in no other agent. Run this play without `--tags verify` to write it,
+      then run this check again.
+    quiet: true
+  loop: "{{ github_mcp_agents_hidden_from }}"
+  when: not ansible_check_mode
+  tags: verify
+
+- name: Read the agents of the plugin
+  ansible.builtin.stat:
+    path: "{{ github_mcp_agents_dir }}/{{ item }}.md"
+  register: github_mcp_verify_agents
+  loop: "{{ github_mcp_agents }}"
+  loop_control:
+    label: "{{ item }}"
+  tags: verify
+
+- name: Require an agent of the plugin to declare its mode, its name and its disabled tools
+  ansible.builtin.assert:
+    that:
+      - github_mcp_verify_agents.results | selectattr('stat.exists') | list | length == (github_mcp_agents | length)
+      - "lookup('ansible.builtin.file', github_mcp_agents_dir ~ '/' ~ item ~ '.md') is search('(?m)^mode: subagent$')"
+      - "lookup('ansible.builtin.file', github_mcp_agents_dir ~ '/' ~ item ~ '.md') is search('(?m)^name: ' ~ item ~ '$')"
+      - "lookup('ansible.builtin.file', github_mcp_agents_dir ~ '/' ~ item ~ '.md') is search('(?m)^disabledTools:')"
+    fail_msg: >-
+      {{ github_mcp_agents_dir }}/{{ item }}.md is missing, or it does not declare
+      `mode: subagent`, its own `name: {{ item }}` and a `disabledTools` list: an agent
+      ECA cannot read that way is one it does not load, and one whose disabledTools it
+      cannot read loads every server of the account.
+    success_msg: >-
+      {{ github_mcp_agents_dir }}/{{ item }}.md is a sub-agent that declares its own name
+      and its disabled tools
+    quiet: true
+  loop: "{{ github_mcp_agents }}"
+  loop_control:
+    label: "{{ item }}"
+  tags: verify

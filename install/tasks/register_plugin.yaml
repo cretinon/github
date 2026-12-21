@@ -1,0 +1,152 @@
+---
+- name: Read the configuration of ECA
+  ansible.builtin.stat:
+    path: "{{ github_mcp_eca_config }}"
+  register: github_mcp_eca_config_file
+
+- name: Read the seed configuration of the emacs repository
+  ansible.builtin.stat:
+    path: "{{ github_mcp_eca_seed_config }}"
+  register: github_mcp_eca_seed_file
+
+- name: Require a configuration to wire the plugin into
+  ansible.builtin.assert:
+    that:
+      - github_mcp_eca_config_file.stat.exists | default(false)
+        or github_mcp_eca_seed_file.stat.exists | default(false)
+    fail_msg: >-
+      neither {{ github_mcp_eca_config }} nor the seed {{ github_mcp_eca_seed_config }}
+      exists: this play seeds the first from the second, then registers
+      {{ github_mcp_eca_plugin }} in it. Point `github_mcp_eca_seed_config` at the
+      configuration of this host, then re-run.
+    quiet: true
+
+- name: Create the directory of the configuration
+  ansible.builtin.file:
+    path: "{{ github_mcp_eca_config_dir }}"
+    state: directory
+    mode: "0755"
+  when: not github_mcp_eca_config_file.stat.exists | default(false)
+
+- name: Seed the configuration from the emacs repository
+  ansible.builtin.copy:
+    src: "{{ github_mcp_eca_seed_config }}"
+    dest: "{{ github_mcp_eca_config }}"
+    remote_src: true
+    mode: "0600"
+  when:
+    - not github_mcp_eca_config_file.stat.exists | default(false)
+    - not ansible_check_mode
+
+- name: Read the configuration after the seed
+  ansible.builtin.stat:
+    path: "{{ github_mcp_eca_config }}"
+  register: github_mcp_eca_config_present
+
+- name: Read the configuration
+  when: github_mcp_eca_config_present.stat.exists | default(false)
+  block:
+    - name: Read the configuration
+      ansible.builtin.slurp:
+        src: "{{ github_mcp_eca_config }}"
+      register: github_mcp_eca_config_raw
+
+    - name: Note the configuration as it is
+      ansible.builtin.set_fact:
+        github_mcp_eca_config_json: "{{ github_mcp_eca_config_raw.content | b64decode | from_json }}"
+  rescue:
+    - name: Report the configuration that cannot be read
+      ansible.builtin.fail:
+        msg: >-
+          {{ github_mcp_eca_config }} cannot be read by the account that runs this play as
+          a JSON object ({{ ansible_failed_result.msg | default('see the task output') }}).
+          This play registers {{ github_mcp_eca_plugin }} in that file: make it readable
+          and valid, or remove it so this play seeds it from
+          {{ github_mcp_eca_seed_config }}.
+
+- name: Note the configuration as it is, absent
+  ansible.builtin.set_fact:
+    github_mcp_eca_config_json: {}
+  when: not github_mcp_eca_config_present.stat.exists | default(false)
+
+- name: Note the plugin sources the configuration declares
+  ansible.builtin.set_fact:
+    github_mcp_eca_plugins: >-
+      {{ (github_mcp_eca_config_json.get('plugins') if github_mcp_eca_config_json is mapping else {}) | default({}, true) }}
+
+- name: Note the agent rules the configuration declares
+  ansible.builtin.set_fact:
+    github_mcp_eca_agents: >-
+      {{ (github_mcp_eca_config_json.get('agent') if github_mcp_eca_config_json is mapping else {}) | default({}, true) }}
+
+- name: Note the agent rules with the github server hidden
+  ansible.builtin.set_fact:
+    github_mcp_eca_agents_hidden: >-
+      {%- set hidden = namespace(agents={}) -%}
+      {%- for agent in github_mcp_agents_hidden_from -%}
+      {%- set rules = (github_mcp_eca_agents.get(agent) if github_mcp_eca_agents is mapping else {}) | default({}, true) -%}
+      {%- set declared = (rules.get('disabledTools') if rules is mapping else []) | default([], true) -%}
+      {%- set hidden_tools = (declared + [github_mcp_server_name]) | unique | list -%}
+      {%- set hidden.agents = hidden.agents | combine({agent: rules | combine({'disabledTools': hidden_tools}, recursive=True)}) -%}
+      {%- endfor -%}
+      {{ github_mcp_eca_agents | combine(hidden.agents, recursive=True) }}
+
+- name: Note the source the configuration already declares
+  ansible.builtin.set_fact:
+    github_mcp_eca_source_declared: >-
+      {{ github_mcp_eca_plugins.get(github_mcp_eca_source_name) if github_mcp_eca_plugins is mapping else none }}
+
+- name: Require the plugin section of the configuration to be a mapping
+  ansible.builtin.assert:
+    that:
+      - github_mcp_eca_config_json is mapping
+      - github_mcp_eca_plugins is mapping
+    fail_msg: >-
+      {{ github_mcp_eca_config }} does not read as a JSON object whose `plugins` is a
+      mapping: this play registers {{ github_mcp_eca_plugin }} there and will not rewrite
+      a file it cannot read that way.
+    quiet: true
+
+- name: Note the source the configuration already declares, resolved
+  ansible.builtin.set_fact:
+    github_mcp_eca_source_existing: >-
+      {{ ((github_mcp_eca_source_declared.get('source', '') if github_mcp_eca_source_declared is mapping else '') | default('', true) | string)
+         | replace(github_mcp_env_home, github_mcp_home) | regex_replace('/+$', '') }}
+
+- name: Require the source to point at this checkout
+  ansible.builtin.assert:
+    that:
+      - github_mcp_eca_source_declared is none
+        or (github_mcp_eca_source_declared is mapping
+            and github_mcp_eca_source_existing == github_mcp_repository_root)
+    fail_msg: >-
+      {{ github_mcp_eca_config }} already declares plugins.{{ github_mcp_eca_source_name }}
+      as `{{ github_mcp_eca_source_declared | default('nothing') | to_json }}`, which is not
+      {{ github_mcp_repository_root }}: this play would repoint it. Set that `source` to
+      {{ github_mcp_repository_root }}, or remove the entry, then re-run.
+    quiet: true
+
+- name: Note the install list with the plugin
+  ansible.builtin.set_fact:
+    github_mcp_eca_install: >-
+      {{ (github_mcp_eca_plugins.get('install') | default([], true))
+         if github_mcp_eca_plugin in (github_mcp_eca_plugins.get('install') | default([], true))
+         else ((github_mcp_eca_plugins.get('install') | default([], true)) + [github_mcp_eca_plugin]) }}
+
+- name: Note the configuration with the plugin and the github server hidden
+  ansible.builtin.set_fact:
+    github_mcp_eca_config_plugin: >-
+      {{ github_mcp_eca_config_json | combine({
+           'plugins': github_mcp_eca_plugins | combine({
+             github_mcp_eca_source_name: {'source': github_mcp_repository_root},
+             'install': github_mcp_eca_install
+           }, recursive=True),
+           'agent': github_mcp_eca_agents_hidden
+         }, recursive=True) }}
+
+- name: Register the plugin in the configuration of ECA
+  ansible.builtin.copy:
+    dest: "{{ github_mcp_eca_config }}"
+    mode: "0600"
+    content: "{{ github_mcp_eca_config_plugin | to_nice_json(indent=2, sort_keys=False) }}\n"
+  when: github_mcp_eca_config_plugin != github_mcp_eca_config_json
