@@ -95,7 +95,6 @@ bash ~/git/shell/code/my_warp.sh --lib github -b '_github_commit_cell'
 
 ## Open Issues
 
-- `plugins/github/rules/` stays empty, with its `.gitkeep`: no file of the fleet is in scope of this service, and a rule whose `paths` match nothing loads for no reader.
 - The registration, seeded from the `emacs` checkout, appends to `plugins.install` and never unions it: the union is a set operation and reordered the list on alternate runs.
 - After a server release, a renamed tool leaves its old name in the allow list as an alias for a while: a live tool listing settles it.
 - Keep the token a classic token. A fine-grained one hides nothing, so a missing permission becomes a failure mid-task instead of an absent tool.
