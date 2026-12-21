@@ -15,6 +15,8 @@ disabledTools:
   - graphify
   - skillspector
   - pihole
+  - serena
+  - mcp-bash
 ---
 
 # GitHub specialist
