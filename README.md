@@ -81,7 +81,7 @@ Expected result: step 4 reports the manifest present and parseable, its url, its
 The dashboard is called `Commit status`, lives in the `Services` folder, and reads the newest record of each project inside its own time range, one hour back by default.
 
 ```shell
-ansible-playbook -i ~/git/ansible_old/inventory/tofu/ansible_hosts install/github_dashboards.yaml
+ansible-playbook -i ~/git/ansible_hosts install/github_dashboards.yaml
 ```
 
 - The inventory is a generated, git-ignored file: create it with `/ansible:inventory` when it is absent.
